@@ -971,6 +971,34 @@ html[data-fs] #fab{font-size:16px;padding:15px 21px 15px 17px}
 #rc-box .rc em{position:absolute;top:7px;left:7px;font-style:normal;font-size:11px;font-weight:800;background:var(--coral);color:#fff;border-radius:99px;padding:2px 8px}
 #rc-box .rc em.ok{background:#5FB89A}
 #rc-box .empty{text-align:center;padding:22px 16px}
+/* ══ 每頁最下面：回到最上面；行程：往下滑時右下角換天 ══ */
+.totop{display:flex;gap:6px;align-items:center;margin:28px auto 40px;border:1.5px solid var(--line2);background:var(--paper);color:var(--navy);
+  border-radius:99px;padding:10px 20px 10px 16px;font:800 13.5px inherit;font-family:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(22,58,80,.06)}
+.totop .ic{transform:rotate(-90deg);font-size:16px}
+.totop:active{transform:scale(.96)}
+.nextday{display:flex;gap:10px;align-items:center;width:100%;margin-top:16px;border:1.5px solid var(--navy);background:var(--paper);color:var(--navy);
+  border-radius:14px;padding:12px 14px;font-family:inherit;cursor:pointer;text-align:left}
+.nextday .k{font:700 22px var(--dis);color:var(--coral);line-height:1}
+.nextday .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.nextday small{font-size:11.5px;color:var(--ink3);font-weight:700}
+.nextday b{font-size:15px}
+.nextday>.ic{font-size:18px}
+.nextday:active{transform:scale(.985)}
+#dayfab{position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:89;display:flex;gap:3px;padding:4px;border-radius:99px;
+  background:rgba(255,253,248,.94);backdrop-filter:blur(8px);border:1px solid var(--line);box-shadow:0 8px 22px rgba(22,58,80,.2);
+  opacity:0;transform:translateY(14px) scale(.96);pointer-events:none;transition:opacity .2s,transform .22s cubic-bezier(.3,1.3,.5,1)}
+#dayfab.on{opacity:1;transform:none;pointer-events:auto}
+#dayfab button{width:42px;height:42px;border-radius:50%;border:0;background:transparent;color:var(--navy);cursor:pointer;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#dayfab button b{font:700 14px var(--dis)}
+#dayfab button small{font-size:8.5px;font-weight:800;color:var(--ink3);margin-top:2px;white-space:nowrap}
+#dayfab button.on{background:var(--navy);color:#FFC4B6}
+#dayfab button.on small{color:rgba(255,253,248,.78)}
+html[data-fs] #dayfab{bottom:calc(88px + env(safe-area-inset-bottom))}
+html[data-fs] #dayfab button{width:48px;height:48px}
+html[data-fs] #dayfab button b{font-size:16px}
+html[data-fs] #dayfab button small{font-size:10px}
+@media (prefers-reduced-motion:reduce){#dayfab{transition:none}}
 </style>
 </head>
 <body>
@@ -1333,6 +1361,7 @@ html[data-fs] #fab{font-size:16px;padding:15px 21px 15px 17px}
 <button id="music" aria-label="播放背景音樂" title="背景音樂"><svg class="ic"><use href="#i-music"/></svg>
   <span class="eq"><i></i><i></i><i></i></span><span class="mtip">背景音樂</span></button>
 <div id="fx" aria-hidden="true"></div>
+<div id="dayfab" role="group" aria-label="換一天"></div>
 <button id="fab" class="hide"><svg class="ic"><use href="#i-plus"/></svg><span id="fab-t">新增</span></button>
 <div id="lb" aria-hidden="true">
   <img alt="">
@@ -1857,8 +1886,9 @@ $('#tabbar').onclick=e=>{
   if(b.dataset.t==='ship'){ initShip3D(); if(S3.api) S3.api.resume(); requestAnimationFrame(()=>{ const sv=$('#route-svg');
     if(sv&&Math.abs(sv.getBoundingClientRect().width-MAP_W)>2) layoutMapLabels(); }); } else if(S3.api) S3.api.pause();
   if(b.dataset.t==='money'&&!DB._counted&&DB.exp){ DB._counted=true; $$('#ex-stats .stat b').forEach(countUp); }
-  const top=$('.tabbar').getBoundingClientRect().top+scrollY;
-  if(scrollY>top) window.scrollTo({top,behavior:'smooth'});
+  const top=tabTop();
+  if(scrollY>top+2) window.scrollTo({top,behavior:REDUCED?'auto':'smooth'});
+  syncDayFab();
 };
 
 /* ══════════════ 1. 行程 ══════════════ */
@@ -1883,6 +1913,7 @@ function renderDayTabs(){
       <b>${esc(d.key)}</b><span>${dt?md(dt)+' 週'+WD[dt.getDay()]:esc(d.日期||'')}</span>
       <span class="pt">${esc(String(leg.港口||d.地點||'').split(/\s/)[0])}</span></div>`;
   }).join('');
+  renderDayFab();
 }
 let SORTING=false;
 function renderTL(){
@@ -1908,6 +1939,7 @@ function renderTL(){
     SORTING=false;
     $('#tl-box').innerHTML=head+`<div class="card empty">${ic('island','big')}
       <p class="muted">${esc(d.key)} 還沒排行程<br>按上面「加行程」，或到試算表「${esc(d.sheet)}」分頁填</p></div>`;
+    dayFabMark();
     return;
   }
   $('#tl-box').innerHTML=head+(SORTING?`<div class="sort-tip">${ic('grip')}按住左邊把手上下拖，放開就會存到試算表</div>`:'')
@@ -1945,6 +1977,11 @@ function renderTL(){
         ${f.length?`<div class="tl-foot">${f.join('')}</div>`:''}
       </div></div></div>`;
   }).join('')+'</div>';
+  const nd=(DB.all.行程||[])[curDay+1];
+  if(nd&&!SORTING){ const lg=LEGS[curDay+1]||{}, ndt=parseDT(lg.日期,'00:00');
+    $('#tl-box').insertAdjacentHTML('beforeend',`<button class="nextday" data-act="next"><span class="k">${esc(String(nd.key||'D'+(curDay+2)))}</span>
+      <span class="t"><small>下一天${ndt?' · '+md(ndt)+' 週'+WD[ndt.getDay()]:''}</small><b>${esc(DAYNAME(curDay+1))}</b></span>${ic('arrow')}</button>`); }
+  dayFabMark();
   if(!SORTING) stagger($('#tl-box'),'.dayhead,.tl-item');
   requestAnimationFrame(()=>$$('#tl-box .tl-card .desc').forEach(d=>{        // 說明超過 3 行 → 顯示「看完整說明」
     d.closest('.tl-card').classList.toggle('clamped',d.scrollHeight>d.clientHeight+2); }));
@@ -1959,6 +1996,7 @@ $('#tl-box').addEventListener('click',e=>{
     if(act.dataset.act==='ci'&&!SORTING) return ciPick(curDay,+act.closest('.tl-item').dataset.row);             // 相機 → 拍照踩點
     if(act.dataset.act==='cis'&&!SORTING) return ciStopLB(curDay,+act.closest('.tl-item').dataset.row);          // 已踩點 → 看照片
     if(act.dataset.act==='album') return ciAlbum(curDay);
+    if(act.dataset.act==='next') return goDay(curDay+1);
   }
   if(SORTING||e.target.closest('a')||DRAG) return;
   const it=e.target.closest('.tl-card'); if(!it) return;
@@ -3087,8 +3125,50 @@ function syncFab(t){
   const lbl={itin:'加行程',money:'記一筆',shop:'加購物'}[CURTAB];
   $('#fab').classList.toggle('hide',!lbl||!DB.all);
   if(lbl) $('#fab-t').textContent=lbl;
+  if(typeof syncDayFab==='function') syncDayFab();
 }
 $('#fab').onclick=()=>openForm({itin:'day',money:'exp',shop:'shop'}[CURTAB]||'exp');
+
+/* ── 每頁最下面「回到最上面」：回到這一頁的開頭（分頁列剛好貼在畫面頂端）── */
+function tabTop(){ return Math.max(0,Math.round($('main').getBoundingClientRect().top+scrollY-$('.tabbar').offsetHeight)); }
+['itin','money','ship','shop','place','prep'].forEach(k=>$('#p-'+k).insertAdjacentHTML('beforeend',
+  `<button class="totop" type="button">${ic('arrow')}回到最上面</button>`));
+document.addEventListener('click',e=>{ if(e.target.closest('.totop')) window.scrollTo({top:tabTop(),behavior:REDUCED?'auto':'smooth'}); });
+
+/* ── 行程：往下滑、上面的 D1～D5 看不到時，右下角出現換天按鈕 ── */
+function renderDayFab(){
+  const days=(DB.all&&DB.all.行程)||[];
+  $('#dayfab').innerHTML=days.length>1?days.map((d,i)=>{ const leg=LEGS[i]||{};
+    return `<button type="button" data-d="${i}"${i===curDay?' class="on"':''} aria-label="${esc(String(d.key))} ${esc(DAYNAME(i))}">
+      <b>${esc(String(d.key))}</b><small>${esc(String(leg.港口||d.地點||'').split(/\s/)[0].replace(/港$/,''))}</small></button>`; }).join(''):'';
+  syncDayFab();
+}
+function dayFabMark(){ $$('#dayfab button').forEach(b=>b.classList.toggle('on',+b.dataset.d===curDay)); syncDayFab(); }
+function syncDayFab(){
+  const el=$('#dayfab'); if(!el) return;
+  let on=CURTAB==='itin'&&!!DB.all&&!SORTING&&el.children.length>1&&!$('#p-itin').classList.contains('hide');
+  if(on){
+    const tb=$('.tabbar').getBoundingClientRect().bottom;
+    on=$('#days').getBoundingClientRect().bottom<tb+4;                   // 上面的換天列已經滑出畫面
+    const end=$('#tl-box .nextday')||$('#p-itin .totop');                // 滑到最底（有「下一天」按鈕）就收起來
+    if(on&&end&&end.getBoundingClientRect().top<innerHeight-20) on=false;
+  }
+  el.classList.toggle('on',on);
+}
+let DF_RAF=0;
+addEventListener('scroll',()=>{ if(!DF_RAF) DF_RAF=requestAnimationFrame(()=>{ DF_RAF=0; syncDayFab(); }); },{passive:true});
+addEventListener('resize',()=>syncDayFab());
+/** 換到第 d 天，捲回這天的開頭 */
+function goDay(d){
+  const n=((DB.all&&DB.all.行程)||[]).length; if(!(d>=0&&d<n)) return;
+  if(d!==curDay){ curDay=d; $$('#days .day').forEach(x=>x.classList.toggle('on',+x.dataset.d===d)); renderTL(); }
+  const box=$('#days'), dt=$(`#days .day[data-d="${d}"]`);
+  if(dt&&box.scrollWidth>box.clientWidth){ const br=box.getBoundingClientRect(), r=dt.getBoundingClientRect();
+    box.scrollTo({left:box.scrollLeft+(r.left-br.left)-(br.width-r.width)/2,behavior:REDUCED?'auto':'smooth'}); }
+  const top=$('#p-itin .sh').getBoundingClientRect().top+scrollY-$('.tabbar').offsetHeight-6;
+  window.scrollTo({top:Math.max(0,top),behavior:REDUCED?'auto':'smooth'});
+}
+$('#dayfab').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; popEl(b); goDay(+b.dataset.d); };
 const LS={get(k){try{return localStorage.getItem(k)||'';}catch(_){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(_){}}};
 const FM={kind:'',mode:'add',cur:'NT',row:0,orig:null,day:0};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
