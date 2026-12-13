@@ -1852,10 +1852,11 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
     if(!e.data||e.data.type!=='updated'||$('#upd')) return;      // 網站有新版本
     // 沒在填表、看大圖、傳收據、排行程 → 直接換成新版；正在忙就顯示按鈕，讓人自己按
     const busy=$('#fm.on')||$('#lb.on')||(typeof RCB!=='undefined'&&RCB.busy)||SORTING||DRAG;
-    let last=0; try{ last=+sessionStorage.getItem('upd-at')||0; }catch(_){}
-    if(!busy&&Date.now()-last>60000){
-      try{ sessionStorage.setItem('upd-at',String(Date.now())); }catch(_){}
-      toast('網站有新版本，自動更新中…'); setTimeout(()=>location.reload(),700); return;
+    let st={t:0,n:0}; try{ st=JSON.parse(sessionStorage.getItem('upd')||'{"t":0,"n":0}'); }catch(_){}
+    if(Date.now()-st.t>60000) st={t:Date.now(),n:0};
+    if(!busy&&st.n<2){                                          // 一分鐘內最多自動換兩次（網頁、設定檔可能分兩次更新）
+      st.n++; try{ sessionStorage.setItem('upd',JSON.stringify(st)); }catch(_){}
+      toast('網站有新版本，自動更新中…'); setTimeout(()=>location.reload(),1500); return;
     }
     const b=document.createElement('button'); b.id='upd';
     b.innerHTML=ic('sync')+'網站有新版本，點這裡更新';
