@@ -686,7 +686,7 @@ html[data-fs] #fab{font-size:16px;padding:15px 21px 15px 17px}
 .fl input.bad{border-color:var(--coral);background:#FFF6F3}
 .amt{display:flex;gap:8px}.amt input{flex:1;min-width:0;font-family:var(--dis);font-size:20px;letter-spacing:.02em}
 .seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex:0 0 auto}
-.seg button{border:0;background:var(--paper);padding:0 15px;font:800 15px inherit;font-family:inherit;color:var(--ink3);cursor:pointer}
+.seg button{border:0;background:var(--paper);padding:0 12px;font:800 15px inherit;font-family:inherit;color:var(--ink3);cursor:pointer}
 .seg button.on{background:var(--navy);color:var(--paper)}
 .hint{font-size:12px;color:var(--ink3);margin-top:6px;line-height:1.5}
 /* 商品照片：拍照／選照片上傳 */
@@ -959,6 +959,14 @@ html[data-fs] #fab{font-size:16px;padding:15px 21px 15px 17px}
 .rc-has .add{display:inline-flex;gap:6px;align-items:center}
 .exp-item h5 .rci{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:6px;vertical-align:-6px;border-radius:8px;
   border:1px solid var(--line);background:var(--sky-l);color:var(--navy);font-size:14px;cursor:zoom-in;padding:0}
+#rc-batch{margin:-2px 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+#rc-batch .top{display:flex;gap:8px;align-items:center;font-weight:900;color:var(--navy);font-size:14px}
+#rc-batch .top .spin{width:16px;height:16px;margin:0;border-width:2px}
+#rc-batch .top b{margin-left:auto;font:600 15px var(--dis);letter-spacing:.02em}
+#rc-batch .prog{margin:8px 0 6px}
+#rc-batch p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.55}
+#rc-batch .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#rc-batch .acts .btn{display:inline-flex;gap:6px;align-items:center}
 #rc-box .rc-day{margin:4px 2px 8px;font-size:12px;font-weight:900;letter-spacing:.08em;color:var(--ink3);display:flex;gap:8px;align-items:center}
 #rc-box .rc-day b{color:var(--navy);font-family:var(--dis);letter-spacing:0;font-size:13px}
 #rc-box .rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-bottom:14px}
@@ -1260,6 +1268,7 @@ html[data-fs] #dayfab button small{font-size:10px}
       <span class="tx"><b>拍收據記帳</b><small id="rc-sub">拍收據，AI 讀出店家、金額、日期，順便把購物清單打勾</small></span>
       <svg class="ic go"><use href="#i-arrow"/></svg>
     </label>
+    <div id="rc-batch" class="hide" aria-live="polite"></div>
     <div class="sh"><div><span class="k">01</span><h3>總覽</h3></div><div class="rl"></div><small id="ex-rate"></small></div>
     <div class="stat-row" id="ex-stats"></div>
     <div class="sh"><div><span class="k">02</span><h3>每個人的收支</h3></div><div class="rl"></div><small id="ex-note">正數 = 該收回</small></div>
@@ -1370,7 +1379,7 @@ html[data-fs] #dayfab button small{font-size:10px}
 </div>
 <!-- 行程詳細 -->
 <input type="file" id="ci-file" accept="image/*" multiple hidden>
-<input type="file" id="rc-file" accept="image/*" hidden>
+<input type="file" id="rc-file" accept="image/*" multiple hidden>
 <input type="file" id="rc-attach" accept="image/*" hidden>
 <div id="dt" aria-hidden="true">
   <div class="bk"></div>
@@ -2285,11 +2294,15 @@ window.addEventListener('pointercancel',dragEnd);
 
 /* ══════════════ 2. 分帳 ══════════════ */
 function rate(){ return parseFloat(CONF.匯率||0.203)||0.203; }
-function twd(r){ return num(r['台幣']) || num(r['日幣'])*rate(); }
+function usdRate(){ return parseFloat(CONF.美金匯率||0)||33; }
+/** 幣別：NT 台幣、JP 日幣、US 美金（船上消費是美金）。換成台幣（台幣欄會一起寫進試算表） */
+function toNT(v,cur){ return cur==='JP'?Math.round(v*rate()):cur==='US'?Math.round(v*usdRate()):v; }
+const usd=n=>'US$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:(+n||0)%1?2:0,maximumFractionDigits:2});
+function twd(r){ return num(r['台幣']) || num(r['日幣'])*rate() || num(r['美金'])*usdRate(); }
 function sharers(r){ return MEMBERS.filter(m=>bool(r[m.名稱])); }
 
 function loadExpense(){
-  $('#ex-rate').textContent=`1${CONF.幣別符號||'¥'} ≈ ${rate()} 台幣`;
+  $('#ex-rate').textContent=`${CONF.幣別符號||'¥'}1 ≈ ${rate()}・US$1 ≈ ${usdRate()} 台幣`;
   DB.exp=(DB.all.花費||[]).filter(r=>r['項目']);
   renderExp();
 }
@@ -2349,7 +2362,7 @@ function renderExp(){
         <div class="sub">${esc(r['日期']||'')} · ${esc(r['付款人']||'?')} 先付 · 分攤 ${w} 人
           ${sp.length?'（'+sp.map(m=>esc(m.名稱)).join('、')+'）':''}</div></div>
       <div class="money">${nt(twd(r))}
-        ${num(r['日幣'])?`<small>${CONF.幣別符號||'¥'}${num(r['日幣']).toLocaleString()}</small>`:''}
+        ${num(r['日幣'])?`<small>${CONF.幣別符號||'¥'}${num(r['日幣']).toLocaleString()}</small>`:num(r['美金'])?`<small>${usd(num(r['美金']))}</small>`:''}
         <button class="btn sm ghost" style="margin-top:6px;font-family:inherit"
           data-row="${r._row}" data-v="${done?'FALSE':'TRUE'}" data-exp="${done?'TRUE':'FALSE'}">
           ${done?'已結算':'標記結清'}</button></div></div>`;
@@ -3252,17 +3265,17 @@ function openForm(kind,row,dayIdx){
   FM.orig=r;
   let h='';
   if(kind==='exp'){
-    const jp=edit?num(r['日幣'])>0:LS.get('cruise-cur')==='JP';
-    FM.cur=jp?'JP':'NT';
-    const amt=edit?(jp?num(r['日幣']):num(r['台幣'])):'';
+    const lc=LS.get('cruise-cur');
+    FM.cur=edit?(num(r['日幣'])>0?'JP':num(r['美金'])>0?'US':'NT'):(lc==='JP'||lc==='US'?lc:'NT');
+    const amt=edit?(FM.cur==='JP'?num(r['日幣']):FM.cur==='US'?num(r['美金']):num(r['台幣'])):'';
     const payer=edit?(r['付款人']||'').trim():LS.get('cruise-payer');
-    const share=edit?MEMBERS.filter(m=>bool(r[m.名稱])).map(m=>m.名稱):MEMBERS.map(m=>m.名稱);
+    const share=edit?MEMBERS.filter(m=>bool(r[m.名稱])).map(m=>m.名稱):MEMBERS.filter(m=>m.預設分攤!==false).map(m=>m.名稱);   // 沒跟團的家人預設不勾
     const payers=withCur(payerOpts(),payer&&edit?[payer]:[]);
     const wn=MEMBERS.filter(m=>(m.權重||1)>1).map(m=>esc(m.名稱)+' 算 '+m.權重+' 人').join('、');
     h=`<h4>${ic(edit?'pen':'wallet')}${edit?'修改這筆花費':'記一筆花費'}</h4>
       ${fld('項目',inp('f-item',edit?r['項目']:'','例：宮古島午餐、計程車','maxlength="80"'),true)}
       ${fld('金額',`<div class="amt">${inp('f-amt',amt||'','0','inputmode="decimal"')}
-          <div class="seg" id="f-cur"><button data-c="NT">NT$</button><button data-c="JP">${esc(sym)}</button></div></div>
+          <div class="seg" id="f-cur"><button data-c="NT">NT$</button><button data-c="JP">${esc(sym)}</button><button data-c="US">US$</button></div></div>
         <div class="hint" id="f-conv"></div>`,true)}
       ${fld('誰先付的',pickHTML('f-payer',payers,payers.includes(payer)?payer:''),true)}
       ${fld('怎麼分',`<div class="seg2" id="f-mode"><button type="button" data-m="even" class="on">大家平均分</button><button type="button" data-m="item">每個人買的分開算</button></div>`)}
@@ -3336,8 +3349,9 @@ function amtVal(){ return parseFloat(String(($('#f-amt')||{}).value||'').replace
 function formCalc(){
   if(FM.kind!=='exp') return;
   $$('#f-cur button').forEach(b=>b.classList.toggle('on',b.dataset.c===FM.cur));
-  const v=amtVal(), t=FM.cur==='JP'?Math.round(v*rate()):v;
-  $('#f-conv').innerHTML=FM.cur==='JP'?(v?`≈ <b>${nt(t)}</b>（1${esc(CONF.幣別符號||'¥')} ≈ ${rate()} 台幣，台幣欄會一起填）`:'輸入日幣，會自動換算台幣'):'';
+  const v=amtVal(), t=toNT(v,FM.cur);
+  $('#f-conv').innerHTML=FM.cur==='JP'?(v?`≈ <b>${nt(t)}</b>（1${esc(CONF.幣別符號||'¥')} ≈ ${rate()} 台幣，台幣欄會一起填）`:'輸入日幣，會自動換算台幣')
+    :FM.cur==='US'?(v?`≈ <b>${nt(t)}</b>（1 美金 ≈ ${usdRate()} 台幣，台幣欄會一起填）`:'輸入美金（船上消費），會自動換算台幣'):'';
   const sel=MEMBERS.filter(m=>$$('#f-share button.on').some(b=>b.dataset.v===m.名稱));
   const w=sel.reduce((s,m)=>s+(m.權重||1),0);
   $('#f-split').innerHTML=!sel.length?'至少選一個人':t&&w?`${w} 人分，每人約 <b>${nt(t/w)}</b>`:`${w} 人分`;
@@ -3451,10 +3465,11 @@ async function submitForm(){
     if(!(raw>0)) return bad($('#f-amt'),'請填金額');
     if(!payer) return bad($('#f-payer'),'請選誰先付的');
     if(!share.length) return bad($('#f-share'),'至少選一個人分攤');
-    const tw=FM.cur==='JP'?Math.round(raw*rate()):raw, jy=FM.cur==='JP'?raw:'';
+    const tw=toNT(raw,FM.cur), jy=FM.cur==='JP'?raw:'', us=FM.cur==='US'?Math.round(raw*100)/100:'';
     diff('項目',item,o['項目']);
     if(!edit||tw!==num(o['台幣'])) values.台幣=tw;
     if(!edit||String(jy)!==String(num(o['日幣'])||'')) { if(jy!==''||edit) values.日幣=jy; }
+    if(!edit||String(us)!==String(num(o['美金'])||'')) { if(us!==''||edit) values.美金=us; }
     diff('付款人',payer,(o['付款人']||'').trim());
     MEMBERS.forEach(m=>{ const v=share.includes(m.名稱); if(!edit||v!==bool(o[m.名稱])) values[m.名稱]=v; });
     const d=val('#f-date'); if(!edit||d!==toISO(o['日期'])) { if(d) values.日期=d; }
@@ -3841,12 +3856,70 @@ function rcPick(ctx){
 }
 $('#rc-snap').addEventListener('click',()=>{ RC.ctx=null; });
 $('#rc-file').addEventListener('change',e=>{
-  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
-  if(!/^image\//.test(f.type||'image/')){ toast('只能選照片',true); return; }
+  const fs=[...(e.target.files||[])]; e.target.value=''; if(!fs.length) return;
   if(navigator.onLine===false){ toast('現在沒有網路。可以先用相機拍下收據，有網路時再從相簿選',true); return; }
   if(!DB.all){ toast('資料還沒載入，等一下再試',true); return; }
+  if(fs.length>1) return rcBatch(fs,RC.ctx);                 // 一次選好幾張 → 先全部收進收據夾
+  const f=fs[0];
+  if(!/^image\//.test(f.type||'image/')){ toast('只能選照片',true); return; }
   rcOpen(f,RC.ctx);
 });
+
+/* ── 一次選好幾張收據：全部先存進「收據夾」，AI 在背景一張張讀店家／金額／日期，
+      之後按「記下一張」一張一張記帳（選誰付、誰分，跟拍一張的時候一樣） ── */
+const RCB={busy:false,shown:false,total:0,done:0,ok:0,notrc:0,aiBad:0,bad:0,err:''}, RCB_MAX=30;
+function rcOpenList(){ return PHX().收據.filter(p=>!rcExpOf(p)).sort((a,b)=>String(a.date||a.at||'').localeCompare(String(b.date||b.at||''))); }
+function rcBatchBar(){
+  const el=$('#rc-batch'); if(!el) return;
+  if(!RCB.shown||!CAN_PH()){ el.classList.add('hide'); el.innerHTML=''; return; }
+  const open=rcOpenList().length, pct=RCB.total?Math.round(RCB.done/RCB.total*100):0;
+  const bits=[RCB.ok&&`AI 讀好 ${RCB.ok} 張`, RCB.notrc&&`${RCB.notrc} 張看起來不是收據（留在收據夾，可以自己刪）`,
+    RCB.aiBad&&`${RCB.aiBad} 張要自己填金額`, RCB.bad&&`${RCB.bad} 張沒傳上去${RCB.err?'（'+RCB.err+'）':''}`].filter(Boolean);
+  el.classList.remove('hide');
+  el.innerHTML=`<div class="top">${RCB.busy?'<span class="spin"></span>收據上傳中…':ic('check')+'收據都收進收據夾了'}<b>${RCB.done} / ${RCB.total}</b></div>
+    <div class="prog"><i style="width:${pct}%"></i></div>
+    <p>${esc(bits.join('、'))}${RCB.busy?(bits.length?'。':'')+'上傳完之前先不要關掉網頁，可以先記已經好的':''}</p>
+    <div class="acts">${open?`<button type="button" class="btn sm" data-rcb="next">${ic('wallet')}記下一張（還有 ${open} 張）</button>`:''}
+      ${RCB.busy?'':`<button type="button" class="btn sm ghost" data-rcb="close">${open?'晚點再記':'好'}</button>`}</div>`;
+}
+$('#rc-batch').addEventListener('click',e=>{
+  const b=e.target.closest('[data-rcb]'); if(!b) return;
+  if(b.dataset.rcb==='close'){ RCB.shown=false; rcBatchBar(); return; }
+  const p=rcOpenList()[0]; if(p) rcBook(p); else rcBatchBar();
+});
+async function rcBatch(files,ctx){
+  files=files.filter(f=>/^image\//.test(f.type||'image/'));
+  if(!files.length){ toast('只能選照片',true); return; }
+  if(RCB.busy){ toast('上一批收據還在上傳，等傳完再選',true); return; }
+  if(files.length>RCB_MAX){ toast(`一次最多 ${RCB_MAX} 張，先傳前 ${RCB_MAX} 張`); files=files.slice(0,RCB_MAX); }
+  Object.assign(RCB,{busy:true,shown:true,total:files.length,done:0,ok:0,notrc:0,aiBad:0,bad:0,err:''});
+  rcBatchBar();
+  const day0=ctx?ctx.day+1:dayOfISO(todayISO())||'';
+  const stores=[...new Set((DB.shop||[]).map(x=>x['店家']).filter(Boolean))].slice(0,40);
+  const queue=files.slice();
+  const one=async f=>{
+    try{
+      const data=await shrinkImage(f,1800,.86);
+      const up=await callGASpost('upload',{kind:'receipt',day:day0,data});
+      rcLocal(up.photo); phChanged();
+      if(CAN_AI()){
+        try{
+          const r=await callGASpost('recognizeReceipt',{id:up.id,stores});      // 照片已經在雲端 → 用 id 讀，不用再傳一次
+          if(r.receipt){
+            const res=await callGAS('tagPhoto',{id:up.id,store:r.store||r.storeJa,total:r.total||'',date:r.date,day:dayOfISO(r.date)||day0||undefined});
+            rcLocal(res.photo); RCB.ok++;
+          }else RCB.notrc++;
+        }catch(_){ RCB.aiBad++; }
+      }else RCB.aiBad++;
+    }catch(e){ RCB.bad++; RCB.err=errMsg(e); }
+    RCB.done++; phChanged(); rcBatchBar();
+  };
+  const worker=async()=>{ while(queue.length) await one(queue.shift()); };
+  await Promise.all([worker(),worker()]);                       // 同時傳兩張，AI 才不會塞車
+  RCB.busy=false; rcBatchBar(); phChanged();
+  const ok=RCB.total-RCB.bad;
+  toast(ok?`${ok} 張收據收進收據夾了${RCB.bad?`，${RCB.bad} 張沒傳上去`:''}，按「記下一張」開始記帳`:'收據都沒傳上去：'+RCB.err,!ok);
+}
 /** 開記帳表單（收據模式）。file = 新拍的收據；p = 收據夾裡還沒記帳的那張 */
 function rcOpen(file,ctx,p){
   openForm('exp');
@@ -3993,8 +4066,9 @@ function rcBook(p){ closeLB(); rcOpen(null,p.day?{day:p.day-1}:null,p); }
 function renderRc(){
   const on=CAN_PH();
   ['#rc-snap','#rc-sh','#rc-box'].forEach(s=>$(s).classList.toggle('hide',!on));
+  rcBatchBar();
   if(!on) return;
-  $('#rc-sub').textContent=CAN_AI()?'拍收據，AI 讀出店家、金額、日期，順便把購物清單打勾':'拍收據存進收據夾，再填金額記帳';
+  $('#rc-sub').textContent=CAN_AI()?'拍收據，AI 讀出店家、金額、日期；也可以一次選好幾張':'拍收據存進收據夾，再填金額記帳；可以一次選好幾張';
   const list=PHX().收據.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   const open=list.filter(p=>!rcExpOf(p)).length;
   $('#rc-count').textContent=list.length?`${list.length} 張${open?`・${open} 張還沒記帳`:''}`:'';
@@ -4067,14 +4141,15 @@ function spCalc(){
     MEMBERS.forEach(m=>{ const v=num(S.manual[m.名稱]); parts[m.名稱]=v; sum+=v; });
     parts['共同']=total-sum;
   }
-  const r={}; Object.keys(parts).forEach(k=>r[k]=Math.round(parts[k]));
+  const dp=FM.cur==='US'?100:1, rd=x=>Math.round(x*dp)/dp;          // 美金算到分
+  const r={}; Object.keys(parts).forEach(k=>r[k]=rd(parts[k]));
   if(S.mode==='items'&&S.items.length&&total>0){                // 四捨五入的零頭補在金額最大的那一份
-    const err=total-Object.values(r).reduce((a,b)=>a+b,0);
-    if(err){ const big=Object.keys(r).filter(k=>r[k]>0).sort((a,b)=>r[b]-r[a])[0]; if(big) r[big]+=err; }
+    const err=rd(total-Object.values(r).reduce((a,b)=>a+b,0));
+    if(err){ const big=Object.keys(r).filter(k=>r[k]>0).sort((a,b)=>r[b]-r[a])[0]; if(big) r[big]=rd(r[big]+err); }
   }
   return {parts:r,total,sum,diff:S.mode==='items'?total-sum:0};
 }
-const spMoney=n=>(FM.cur==='JP'?(CONF.幣別符號||'¥'):'NT$')+Math.round(n).toLocaleString('en-US');
+const spMoney=n=>FM.cur==='US'?usd(n):(FM.cur==='JP'?(CONF.幣別符號||'¥'):'NT$')+Math.round(n).toLocaleString('en-US');
 function spRender(){
   const S=FM.split, box=$('#f-items'); if(!box||!S) return;
   $$('#f-mode button').forEach(b=>b.classList.toggle('on',(b.dataset.m==='item')===S.on));
@@ -4165,8 +4240,9 @@ async function submitSplit(){
   if(!list.length) return bad(null,'還沒分給任何人');
   const base=baseItem(item), edit=FM.mode==='edit', o=FM.orig||{};
   const mk=(p,upd)=>{ const v={項目:list.length===1&&p.who==='共同'?base:`${base}（${p.who}）`,付款人:payer};
-    if(FM.cur==='JP'){ v.日幣=p.amt; v.台幣=Math.round(p.amt*rate()); }
-    else{ v.台幣=p.amt; if(upd) v.日幣=''; }                     // 改舊的那筆：日幣要清掉；新增的不用填
+    if(FM.cur==='JP'){ v.日幣=p.amt; v.台幣=toNT(p.amt,'JP'); if(upd) v.美金=''; }
+    else if(FM.cur==='US'){ v.美金=p.amt; v.台幣=toNT(p.amt,'US'); if(upd) v.日幣=''; }
+    else{ v.台幣=p.amt; if(upd){ v.日幣=''; v.美金=''; } }     // 改舊的那筆：別的幣別要清掉；新增的不用填
     MEMBERS.forEach(m=>v[m.名稱]=p.who==='共同'?share.includes(m.名稱):m.名稱===p.who);
     if(d) v.日期=d;
     return v; };
