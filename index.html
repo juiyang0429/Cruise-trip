@@ -4134,7 +4134,7 @@ $('#rc-attach').addEventListener('change',async e=>{
 });
 
 /* ══ 一張收據裡有好幾個人的東西：每樣東西選是誰的，金額照各人買的分（存成每人一筆，試算表結構不變）══ */
-const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','雲林家':'#B5577E','永和家':'#5C8A3A','爸媽':'#7A5FB0'};
+const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','爸':'#7A5FB0','媽':'#C9507C','雲林家':'#8C6A3F','永和家':'#5C8A3A','爸媽':'#7A5FB0'};
 const spWho=()=>['共同',...MEMBERS.map(m=>m.名稱)];
 const baseItem=s=>String(s||'').replace(/（[^（）]*）\s*$/,'').trim();
 function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:[],loading:false,err:''}; }   // paint：上面選的人（可以好幾個）
