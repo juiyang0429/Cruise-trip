@@ -1847,11 +1847,24 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
     }).catch(()=>{});
   });
   navigator.serviceWorker.addEventListener('message',e=>{
-    if(!e.data||e.data.type!=='updated'||$('#upd')) return;      // 網站有新版本（下次打開也會自動換）
+    if(!e.data||e.data.type!=='updated'||$('#upd')) return;      // 網站有新版本
+    // 沒在填表、看大圖、傳收據、排行程 → 直接換成新版；正在忙就顯示按鈕，讓人自己按
+    const busy=$('#fm.on')||$('#lb.on')||(typeof RCB!=='undefined'&&RCB.busy)||SORTING||DRAG;
+    let last=0; try{ last=+sessionStorage.getItem('upd-at')||0; }catch(_){}
+    if(!busy&&Date.now()-last>60000){
+      try{ sessionStorage.setItem('upd-at',String(Date.now())); }catch(_){}
+      toast('網站有新版本，自動更新中…'); setTimeout(()=>location.reload(),700); return;
+    }
     const b=document.createElement('button'); b.id='upd';
     b.innerHTML=ic('sync')+'網站有新版本，點這裡更新';
     b.onclick=()=>location.reload();
     document.body.appendChild(b);
+  });
+  // 手機桌面上的網站從背景切回來不會重新打開 → 離開超過 10 分鐘，回來時順便檢查有沒有新版
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ hiddenAt=Date.now(); return; }
+    if(hiddenAt&&Date.now()-hiddenAt>10*60e3&&navigator.serviceWorker.controller&&navigator.onLine!==false) fetch('./',{cache:'no-cache'}).catch(()=>{});
   });
 }
 
