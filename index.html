@@ -4040,7 +4040,7 @@ $('#rc-attach').addEventListener('change',async e=>{
 });
 
 /* ══ 一張收據裡有好幾個人的東西：每樣東西選是誰的，金額照各人買的分（存成每人一筆，試算表結構不變）══ */
-const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','爸媽':'#7A5FB0'};
+const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','雲林家':'#B5577E','永和家':'#5C8A3A','爸媽':'#7A5FB0'};
 const spWho=()=>['共同',...MEMBERS.map(m=>m.名稱)];
 const baseItem=s=>String(s||'').replace(/（[^（）]*）\s*$/,'').trim();
 function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:MEMBERS[0]?MEMBERS[0].名稱:'共同',loading:false,err:''}; }
@@ -4111,7 +4111,7 @@ function spSum(){
   const c=spCalc(), P=c.parts;
   $$('#f-items [data-sw]').forEach(el=>{ const v=P[el.dataset.sw]||0; el.textContent=v?spMoney(v):''; });
   const share=MEMBERS.filter(m=>$$('#f-share button.on').some(b=>b.dataset.v===m.名稱)), w=share.reduce((s,m)=>s+(m.權重||1),0);
-  const rows=MEMBERS.filter(m=>P[m.名稱]>0).map(m=>`<span style="--c:${SP_COL[m.名稱]}"><b>${esc(m.名稱)}</b>${spMoney(P[m.名稱])}</span>`);
+  const rows=MEMBERS.filter(m=>P[m.名稱]>0).map(m=>`<span style="--c:${SP_COL[m.名稱]||'#5E7A8C'}"><b>${esc(m.名稱)}</b>${spMoney(P[m.名稱])}</span>`);
   if(P['共同']>0) rows.push(`<span style="--c:${SP_COL['共同']}"><b>共同</b>${spMoney(P['共同'])}${w?`<small>（${w} 人分，每人約 ${spMoney(P['共同']/w)}）</small>`:''}</span>`);
   const n=MEMBERS.filter(m=>P[m.名稱]>0).length+(P['共同']>0?1:0);
   let note='';
