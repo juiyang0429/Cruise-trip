@@ -1013,8 +1013,8 @@ html[data-fs] #dayfab button small{font-size:10px}
 .seg2 button+button{border-left:1.5px solid var(--line2)}
 .seg2 button.on{background:var(--navy);color:#fff}
 .sp{margin:-4px 0 14px;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff}
-.sp-pal{position:sticky;top:0;z-index:2;display:flex;gap:4px;background:#fff;padding:2px 0 8px}
-.sp-pal button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;border:1.5px solid var(--c);background:#fff;color:var(--c);
+.sp-pal{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:4px;background:#fff;padding:2px 0 8px}
+.sp-pal button{flex:1 1 60px;min-width:0;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:1px;border:1.5px solid var(--c);background:#fff;color:var(--c);
   border-radius:12px;padding:6px 8px;font:800 14px inherit;font-family:inherit;cursor:pointer}
 .sp-pal button small{font:600 10px var(--dis);min-height:12px;white-space:nowrap;letter-spacing:-.02em}
 .sp-pal button.on{background:var(--c);color:#fff}
@@ -1026,7 +1026,9 @@ html[data-fs] #dayfab button small{font-size:10px}
 .spi .nm b{font-size:13.5px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis}
 .spi .nm small{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spi .pr{flex:0 0 auto;font:600 13.5px var(--dis);color:var(--navy)}
-.spi .w{flex:0 0 46px;text-align:center;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--c);border-radius:99px;padding:3px 0}
+.sp-now{min-height:18px}
+.sp-now b{color:var(--navy)}
+.spi .w{flex:0 0 auto;min-width:46px;max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--c);border-radius:99px;padding:3px 8px}
 .sp-link{margin-top:8px;border:0;background:none;color:var(--sea);font:700 12.5px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;padding:2px 0}
 .sp-read{display:inline-flex;gap:6px;align-items:center;margin-bottom:8px;font-family:inherit}
 .sp-load{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--navy);margin-bottom:8px}
@@ -3408,11 +3410,16 @@ $('#fm').onclick=e=>{
   if(e.target.closest('.bk')||e.target.closest('.x')) return cancelForm();
   const md=e.target.closest('#f-mode [data-m]'); if(md&&FM.split){ spToggle(md.dataset.m==='item'); return; }
   const pw=e.target.closest('.sp-pal [data-w]');
-  if(pw&&FM.split){ FM.split.paint=pw.dataset.w; $$('.sp-pal [data-w]').forEach(b=>b.classList.toggle('on',b===pw)); popEl(pw); return; }
+  if(pw&&FM.split){ const S=FM.split, k=pw.dataset.w;                                    // 點人＝選／取消（可以好幾個）；點「共同」＝只選共同
+    if(k==='共同') S.paint=S.paint.includes('共同')?[]:['共同'];
+    else{ const p=S.paint.filter(x=>x!=='共同'), q=p.includes(k)?p.filter(x=>x!==k):[...p,k]; S.paint=MEMBERS.map(m=>m.名稱).filter(n=>q.includes(n)); }
+    $$('.sp-pal [data-w]').forEach(b=>b.classList.toggle('on',S.paint.includes(b.dataset.w))); spNow(); popEl(pw); return; }
   const si=e.target.closest('.spi[data-i]');
   if(si&&FM.split){ const x=FM.split.items[+si.dataset.i]; if(!x) return;
-    x.who=x.who===FM.split.paint?'共同':FM.split.paint; x.auto=false;
-    const w=si.querySelector('.w'); w.textContent=x.who; w.style.setProperty('--c',SP_COL[x.who]||'#5E7A8C'); popEl(w); spSum(); return; }
+    if(!FM.split.paint.length){ toast('先點上面要分給誰（可以選好幾個人）'); popEl($('#f-items .sp-pal')); return; }
+    const key=FM.split.paint.join('+');
+    x.who=x.who===key?'共同':key; x.auto=false;
+    const w=si.querySelector('.w'); w.textContent=spLabel(x.who); w.style.setProperty('--c',spColor(x.who)); popEl(w); spSum(); return; }
   const sp=e.target.closest('[data-sp]');
   if(sp&&FM.split){ const k=sp.dataset.sp;
     if(k==='read') return spRead();
@@ -4130,7 +4137,21 @@ $('#rc-attach').addEventListener('change',async e=>{
 const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','雲林家':'#B5577E','永和家':'#5C8A3A','爸媽':'#7A5FB0'};
 const spWho=()=>['共同',...MEMBERS.map(m=>m.名稱)];
 const baseItem=s=>String(s||'').replace(/（[^（）]*）\s*$/,'').trim();
-function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:MEMBERS[0]?MEMBERS[0].名稱:'共同',loading:false,err:''}; }
+function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:[],loading:false,err:''}; }   // paint：上面選的人（可以好幾個）
+/* 一樣東西可以給好幾個人：who 存成「揚+茹」，平分（爸媽算 2 人） */
+const spNames=w=>w==='共同'?['共同']:String(w||'').split('+').filter(Boolean);
+const spLabel=w=>spNames(w).join('＋');
+function spColor(w){ const n=spNames(w); if(n.length<2) return SP_COL[n[0]]||'#5E7A8C';
+  const st=100/n.length; return 'linear-gradient(90deg,'+n.map((k,i)=>`${SP_COL[k]||'#5E7A8C'} ${(i*st).toFixed(1)}% ${((i+1)*st).toFixed(1)}%`).join(',')+')'; }
+function spWt(n){ return n==='共同'?1:((MEMBERS.find(m=>m.名稱===n)||{}).權重||1); }
+function spNow(){
+  const el=$('#sp-now'), S=FM.split; if(!el||!S) return;
+  const p=S.paint;
+  el.innerHTML=!p.length?'先點上面要分給誰（<b>可以選好幾個人</b>），再點下面的東西'
+    :p[0]==='共同'?'現在選：<b>共同</b> → 點下面的東西＝大家一起分'
+    :p.length===1?`現在選：<b>${esc(p[0])}</b> → 點下面的東西＝${esc(p[0])}的（再點一次變回共同）`
+    :`現在選：<b>${esc(p.join('＋'))}</b> → 點下面的東西＝${p.length} 個人平分`;
+}
 /** AI 讀到的收據品項 → 分帳用的清單；購物清單裡對得到、而且「誰要的」剛好是一個人 → 先幫你選好 */
 function spSetItems(items){
   const shop=DB.shop||[], names=new Set(MEMBERS.map(m=>m.名稱));
@@ -4138,8 +4159,8 @@ function spSetItems(items){
     const a=[normName(x.zh),normName(x.ja)].filter(s=>s.length>=2);
     const hit=a.length&&shop.find(r=>{ const b=[normName(r['商品']),normName(jpOf(r))].filter(s=>s.length>=2);
       return a.some(p=>b.some(q=>p===q||p.includes(q)||q.includes(p))); });
-    const w=hit&&String(hit['誰要的']||'').trim();
-    return {zh:x.zh||'',ja:x.ja||'',price:Math.round(+x.price||0),qty:+x.qty||1,who:w&&names.has(w)?w:'共同',auto:!!(w&&names.has(w))};
+    const ws=hit?splitWho(hit['誰要的']):[], ok=ws.length>0&&ws.every(n=>names.has(n));        // 誰要的是成員（一個或好幾個）→ 先幫你選好
+    return {zh:x.zh||'',ja:x.ja||'',price:Math.round(+x.price||0),qty:+x.qty||1,who:ok?MEMBERS.map(m=>m.名稱).filter(n=>ws.includes(n)).join('+'):'共同',auto:ok};
   });
   if(FM.split.items.length) FM.split.mode='items';
 }
@@ -4148,7 +4169,8 @@ function spCalc(){
   const S=FM.split, total=amtVal(), parts={}; spWho().forEach(k=>parts[k]=0);
   let sum=0;
   if(S.mode==='items'&&S.items.length){
-    S.items.forEach(x=>{ parts[x.who]=(parts[x.who]||0)+x.price; sum+=x.price; });
+    S.items.forEach(x=>{ sum+=x.price; const ns=spNames(x.who), tw=ns.reduce((s,n)=>s+spWt(n),0)||1;
+      ns.forEach(n=>parts[n]=(parts[n]||0)+x.price*spWt(n)/tw); });                   // 好幾個人的東西照人數平分
     if(sum>0&&total>0) Object.keys(parts).forEach(k=>parts[k]=parts[k]*total/sum);
   }else{
     MEMBERS.forEach(m=>{ const v=num(S.manual[m.名稱]); parts[m.名稱]=v; sum+=v; });
@@ -4174,11 +4196,11 @@ function spRender(){
   const rcId=(FM.rc&&FM.rc.id&&FM.rc.upState==='ok')?FM.rc.id:(FM.rcHas&&FM.rcHas[0]&&FM.rcHas[0].id)||'';
   let h='';
   if(S.mode==='items'&&S.items.length){
-    h=`<div class="sp-pal">${spWho().map(k=>`<button type="button" data-w="${esc(k)}" class="${S.paint===k?'on':''}" style="--c:${SP_COL[k]||'#5E7A8C'}">${esc(k)}<small data-sw="${esc(k)}"></small></button>`).join('')}</div>
-      <p class="sp-tip">先點上面的人，再點下面的東西＝那樣東西是他的（再點一次變回「共同」）</p>
+    h=`<div class="sp-pal">${spWho().map(k=>`<button type="button" data-w="${esc(k)}" class="${S.paint.includes(k)?'on':''}" style="--c:${SP_COL[k]||'#5E7A8C'}">${esc(k)}<small data-sw="${esc(k)}"></small></button>`).join('')}</div>
+      <p class="sp-tip sp-now" id="sp-now"></p>
       <div class="sp-list">${S.items.map((x,i)=>`<button type="button" class="spi" data-i="${i}">
         <span class="nm"><b>${esc(x.zh||x.ja)}${x.qty>1?` ×${x.qty}`:''}</b>${x.zh&&x.ja?`<small lang="ja">${esc(x.ja)}</small>`:''}</span>
-        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${SP_COL[x.who]||'#5E7A8C'}">${esc(x.who)}</em></button>`).join('')}</div>
+        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${spColor(x.who)}">${esc(spLabel(x.who))}</em></button>`).join('')}</div>
       <button type="button" class="sp-link" data-sp="manual">改成直接輸入每個人的金額</button>`;
   }else{
     h=`${S.loading||S.waitAI?`<div class="sp-load"><span class="spin"></span>AI 讀收據明細中…大約 10～30 秒，讀好會自動列出來</div>`
@@ -4190,7 +4212,7 @@ function spRender(){
       ${S.items.length?`<button type="button" class="sp-link" data-sp="items">改回照收據上的東西分</button>`:''}`;
   }
   box.innerHTML=h+`<div class="sp-sum" id="sp-sum"></div>`;
-  spSum();
+  spNow(); spSum();
 }
 /** 只更新數字（打字時不重畫，才不會跳掉） */
 function spSum(){
