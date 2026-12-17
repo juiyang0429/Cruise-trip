@@ -1039,6 +1039,19 @@ html[data-fs] #dayfab button small{font-size:10px}
 .sp-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .spi{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:9px 10px;font-family:inherit;cursor:pointer;color:var(--ink)}
 .spi:last-child{border-bottom:0}
+.spi.pt{background:#FBFCFD;padding-left:18px}
+.spi .nm .pt{font-style:normal;font-size:11px;font-weight:800;color:var(--sea);margin-left:4px}
+.spi .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.sp-t{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line2);background:var(--sky-l);color:var(--navy);border-radius:99px;
+  padding:2px 9px;font:700 11.5px/1.5 inherit;font-family:inherit;cursor:pointer}
+.sp-t .ic{font-size:12px}
+.sp-t.del{background:#fff;color:var(--coral-d);border-color:rgba(227,94,69,.4)}
+.sp-add{display:grid;grid-template-columns:1fr 92px 58px auto;gap:6px;margin-top:8px}
+.sp-add input{min-width:0;border:1.5px solid var(--line2);border-radius:10px;padding:9px 10px;font:16px inherit;font-family:inherit;background:#fff;color:var(--ink)}
+.sp-add input[inputmode]{font-family:var(--dis);text-align:right}
+.sp-add button{border:0;border-radius:10px;background:var(--navy);color:#fff;font:800 13.5px inherit;font-family:inherit;padding:0 12px;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+.sp-addh{margin:10px 0 0;font-size:12px;color:var(--ink3)}
+.sp-empty{padding:14px 10px;text-align:center;font-size:12.5px;color:var(--ink3)}
 .spi .nm{flex:1;min-width:0;display:flex;flex-direction:column}
 .spi .nm b{font-size:13.5px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis}
 .spi .nm small{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3499,6 +3512,9 @@ $('#fm').onclick=e=>{
     if(k==='共同') S.paint=S.paint.includes('共同')?[]:['共同'];
     else{ const p=S.paint.filter(x=>x!=='共同'), q=p.includes(k)?p.filter(x=>x!==k):[...p,k]; S.paint=MEMBERS.map(m=>m.名稱).filter(n=>q.includes(n)); }
     $$('.sp-pal [data-w]').forEach(b=>b.classList.toggle('on',S.paint.includes(b.dataset.w))); spNow(); popEl(pw); return; }
+  const ct=e.target.closest('[data-cut]'); if(ct&&FM.split){ spCut(+ct.dataset.cut); spRender(); toast('拆開了：先點上面的人，再點下面每一個'); return; }
+  const mg=e.target.closest('[data-merge]'); if(mg&&FM.split){ spMerge(mg.dataset.merge); spRender(); return; }
+  const dl=e.target.closest('[data-del]'); if(dl&&FM.split){ FM.split.items.splice(+dl.dataset.del,1); spRender(); spAutoAmt(); return; }
   const si=e.target.closest('.spi[data-i]');
   if(si&&FM.split){ const x=FM.split.items[+si.dataset.i]; if(!x) return;
     if(!FM.split.paint.length){ toast('先點上面要分給誰（可以選好幾個人）'); popEl($('#f-items .sp-pal')); return; }
@@ -3508,6 +3524,8 @@ $('#fm').onclick=e=>{
   const sp=e.target.closest('[data-sp]');
   if(sp&&FM.split){ const k=sp.dataset.sp;
     if(k==='read') return spRead();
+    if(k==='add') return spAdd();
+    if(k==='itemize'){ FM.split.mode='items'; FM.split.adding=true; spRender(); const el=$('#sp-an'); if(el) el.focus(); return; }
     FM.split.mode=k==='manual'?'manual':'items'; spRender(); return; }
   const sr=e.target.closest('[data-sr]');
   if(sr&&FM.rc){ const n=+sr.dataset.sr; if(FM.rc.sel.has(n)) FM.rc.sel.delete(n); else FM.rc.sel.add(n);
@@ -3649,6 +3667,11 @@ async function reloadAfter(kind,row,day,res){
   if(el){ el.classList.add('flash'); el.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'center'}); }
 }
 window.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#fm').classList.contains('on')) cancelForm(); },true);
+$('#fm').addEventListener('keydown',e=>{                                 // 自己加品項：Enter 跳下一格、最後一格 Enter 就加；品項列可以用鍵盤選
+  const id=e.target.id;
+  if(e.key==='Enter'&&/^sp-a[npq]$/.test(id)){ e.preventDefault(); if(id==='sp-an') $('#sp-ap').focus(); else spAdd(); return; }
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.spi[data-i]')){ e.preventDefault(); e.target.click(); }
+});
 
 /* ── 拍照加商品：可一次選好幾張 → 一樣一樣開表單（AI 先填好）→ 自己選誰要的／哪天買 → 按按鈕才寫進試算表 ── */
 const SNAP={on:false,q:[],n:0,i:0,done:0,last:null};
@@ -4266,11 +4289,42 @@ function spSetItems(items){
   });
   if(FM.split.items.length) FM.split.mode='items';
 }
+/* 同一樣東西買了好幾個 → 拆成一個一個，分給不同人（例：啤酒 ×3 → 2 個揚、1 個茹）*/
+const SP_CUTMAX=30;
+const spRd=v=>FM.cur==='US'?Math.round(v*100)/100:Math.round(v);
+function spCut(i){
+  const S=FM.split, x=S.items[i]; if(!x||x.of||!(x.qty>1)) return;
+  const n=Math.min(x.qty,SP_CUTMAX), grp='g'+Date.now().toString(36)+i, unit=spRd(x.price/n);
+  const parts=Array.from({length:n},(_,k)=>({zh:x.zh,ja:x.ja,qty:1,who:x.who,auto:false,man:x.man,grp,part:k+1,of:n,
+    price:k<n-1?unit:spRd(x.price-unit*(n-1))}));                       // 零頭算在最後一個，加起來跟原本一樣
+  S.items.splice(i,1,...parts);
+}
+function spMerge(grp){
+  const S=FM.split, ps=S.items.filter(x=>x.grp===grp); if(!ps.length) return;
+  const i=S.items.indexOf(ps[0]), ws=[...new Set(ps.map(x=>x.who))];
+  const one={zh:ps[0].zh,ja:ps[0].ja,qty:ps[0].of,price:spRd(ps.reduce((a,x)=>a+x.price,0)),who:ws.length===1?ws[0]:'共同',auto:false,man:ps[0].man};
+  S.items=S.items.filter(x=>x.grp!==grp); S.items.splice(i,0,one);
+}
+function spAdd(){
+  const S=FM.split, n=val0('#sp-an'), pr=parseFloat(val0('#sp-ap').replace(/[,\s¥$]/g,''))||0, q=Math.max(1,Math.round(parseFloat(val0('#sp-aq'))||1));
+  if(!n){ $('#sp-an').classList.add('bad'); $('#sp-an').focus(); return; }
+  if(!(pr>0)){ $('#sp-ap').classList.add('bad'); $('#sp-ap').focus(); return; }
+  S.items.push({zh:n,ja:'',price:spRd(pr),qty:q,who:S.paint.length?S.paint.join('+'):'共同',auto:false,man:true});
+  S.mode='items'; spRender(); spAutoAmt();
+  const el=$('#sp-an'); if(el) el.focus();
+}
+/** 自己一樣一樣加的 → 總金額沒自己打過就幫忙加總 */
+function spAutoAmt(){
+  const S=FM.split, el=$('#f-amt'); if(!S||!el||el.dataset.dirty||!S.items.some(x=>x.man)) return;
+  if(FM.rc&&FM.rc.ai&&FM.rc.ai.total) return;                            // 收據 AI 有讀到總額就用收據的
+  const sum=spRd(S.items.reduce((a,x)=>a+(+x.price||0),0));
+  el.value=sum?String(sum):''; formCalc();
+}
 /** 算每個人分到多少；品項加總跟收據總額不一樣（稅、折扣、袋子）→ 照比例分進去 */
 function spCalc(){
   const S=FM.split, total=amtVal(), parts={}; spWho().forEach(k=>parts[k]=0);
   let sum=0;
-  if(S.mode==='items'&&S.items.length){
+  if(S.mode==='items'&&(S.items.length||S.adding)){
     S.items.forEach(x=>{ sum+=x.price; const ns=spNames(x.who), tw=ns.reduce((s,n)=>s+spWt(n),0)||1;
       ns.forEach(n=>parts[n]=(parts[n]||0)+x.price*spWt(n)/tw); });                   // 好幾個人的東西照人數平分
     if(sum>0&&total>0) Object.keys(parts).forEach(k=>parts[k]=parts[k]*total/sum);
@@ -4297,12 +4351,20 @@ function spRender(){
   if(!S.on){ formCalc(); return; }
   const rcId=(FM.rc&&FM.rc.id&&FM.rc.upState==='ok')?FM.rc.id:(FM.rcHas&&FM.rcHas[0]&&FM.rcHas[0].id)||'';
   let h='';
-  if(S.mode==='items'&&S.items.length){
+  if(S.mode==='items'&&(S.items.length||S.adding)){
     h=`<div class="sp-pal">${spWho().map(k=>`<button type="button" data-w="${esc(k)}" class="${S.paint.includes(k)?'on':''}" style="--c:${SP_COL[k]||'#5E7A8C'}">${esc(k)}<small data-sw="${esc(k)}"></small></button>`).join('')}</div>
       <p class="sp-tip sp-now" id="sp-now"></p>
-      <div class="sp-list">${S.items.map((x,i)=>`<button type="button" class="spi" data-i="${i}">
-        <span class="nm"><b>${esc(x.zh||x.ja)}${x.qty>1?` ×${x.qty}`:''}</b>${x.zh&&x.ja?`<small lang="ja">${esc(x.ja)}</small>`:''}</span>
-        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${spColor(x.who)}">${esc(spLabel(x.who))}</em></button>`).join('')}</div>
+      ${S.items.length?`<div class="sp-list">${S.items.map((x,i)=>{
+        const tools=[!x.of&&x.qty>1&&x.qty<=SP_CUTMAX?`<button type="button" class="sp-t" data-cut="${i}">${ic('users')}${x.qty} 個拆開分給不同人</button>`:'',
+          x.of&&x.part===1?`<button type="button" class="sp-t" data-merge="${esc(x.grp)}">${ic('reset')}合回 1 筆</button>`:'',
+          x.man&&!x.of?`<button type="button" class="sp-t del" data-del="${i}">${ic('trash')}刪掉</button>`:''].filter(Boolean).join('');
+        return `<div class="spi${x.of?' pt':''}" data-i="${i}" role="button" tabindex="0">
+        <span class="nm"><b>${esc(x.zh||x.ja)}${x.of?`<em class="pt">第 ${x.part}/${x.of} 個</em>`:x.qty>1?` ×${x.qty}`:''}</b>${x.zh&&x.ja&&!x.of?`<small lang="ja">${esc(x.ja)}</small>`:''}
+          ${tools?`<span class="tools">${tools}</span>`:''}</span>
+        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${spColor(x.who)}">${esc(spLabel(x.who))}</em></div>`; }).join('')}</div>`
+        :'<div class="sp-list"><div class="sp-empty">還沒有東西，用下面的格子一樣一樣加</div></div>'}
+      <p class="sp-addh">收據上沒讀到的、或想自己列：</p>
+      <div class="sp-add"><input id="sp-an" placeholder="品名" enterkeyhint="next" autocomplete="off"><input id="sp-ap" inputmode="decimal" placeholder="這項金額" enterkeyhint="next" autocomplete="off"><input id="sp-aq" inputmode="numeric" placeholder="數量" value="1" autocomplete="off"><button type="button" data-sp="add">${ic('plus')}加</button></div>
       <button type="button" class="sp-link" data-sp="manual">改成直接輸入每個人的金額</button>`;
   }else{
     h=`${S.loading||S.waitAI?`<div class="sp-load"><span class="spin"></span>AI 讀收據明細中…大約 10～30 秒，讀好會自動列出來</div>`
@@ -4311,7 +4373,8 @@ function spRender(){
       <p class="sp-tip">${S.items.length?'':'或直接填每個人買了多少，'}沒填的就算「共同」，由下面選的人平均分</p>
       <div class="sp-man">${MEMBERS.map(m=>`<label style="--c:${SP_COL[m.名稱]||'#5E7A8C'}"><span>${esc(m.名稱)}</span>
         <input data-mi="${esc(m.名稱)}" inputmode="decimal" placeholder="0" value="${esc(S.manual[m.名稱]||'')}"></label>`).join('')}</div>
-      ${S.items.length?`<button type="button" class="sp-link" data-sp="items">改回照收據上的東西分</button>`:''}`;
+      ${S.items.length?`<button type="button" class="sp-link" data-sp="items">改回照收據上的東西分</button>`
+        :`<button type="button" class="sp-link" data-sp="itemize">改成一樣一樣列出來，每樣選是誰的</button>`}`;
   }
   box.innerHTML=h+`<div class="sp-sum" id="sp-sum"></div>`;
   spNow(); spSum();
@@ -4319,7 +4382,7 @@ function spRender(){
 /** 只更新數字（打字時不重畫，才不會跳掉） */
 function spSum(){
   const S=FM.split; if(!S||!S.on) return;
-  if(S.mode!=='items'||!S.items.length) $$('#f-items [data-mi]').forEach(el=>S.manual[el.dataset.mi]=el.value.trim());
+  if(S.mode!=='items'||!(S.items.length||S.adding)) $$('#f-items [data-mi]').forEach(el=>S.manual[el.dataset.mi]=el.value.trim());
   const c=spCalc(), P=c.parts;
   $$('#f-items [data-sw]').forEach(el=>{ const v=P[el.dataset.sw]||0; el.textContent=v?spMoney(v):''; });
   const share=MEMBERS.filter(m=>$$('#f-share button.on').some(b=>b.dataset.v===m.名稱)), w=share.reduce((s,m)=>s+(m.權重||1),0);
