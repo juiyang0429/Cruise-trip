@@ -1039,8 +1039,20 @@ html[data-fs] #dayfab button small{font-size:10px}
 .sp-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .spi{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:9px 10px;font-family:inherit;cursor:pointer;color:var(--ink)}
 .spi:last-child{border-bottom:0}
-.spi.pt{background:#FBFCFD;padding-left:18px}
-.spi .nm .pt{font-style:normal;font-size:11px;font-weight:800;color:var(--sea);margin-left:4px}
+.sp-cnt{background:#F6FAFC;border-bottom:1px solid var(--line);padding:10px 10px 12px}
+.sp-cnt .hd{margin:0 0 8px;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.sp-cnt .hd b{color:var(--ink)}
+.sp-cnt .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sp-cnt .r{display:flex;align-items:center;gap:4px;border:1.5px solid var(--c);border-radius:10px;background:#fff;padding:3px 4px 3px 9px}
+.sp-cnt .r.on{background:color-mix(in srgb,var(--c) 12%,#fff)}
+.sp-cnt .r span{flex:1;min-width:0;font-weight:800;font-size:13.5px;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-cnt .r button{flex:0 0 32px;width:32px;height:32px;border:0;border-radius:8px;background:var(--sky-l);color:var(--navy);font:800 18px/1 var(--dis);cursor:pointer;padding:0}
+.sp-cnt .r button:disabled{opacity:.3;cursor:default}
+.sp-cnt .r b{flex:0 0 26px;text-align:center;font:700 16px var(--dis);color:var(--ink)}
+.sp-cnt .ft{display:flex;align-items:center;gap:8px;margin-top:9px}
+.sp-cnt .ft p{flex:1;margin:0;font-size:12px;color:var(--ink3);line-height:1.4}
+.sp-cnt .ft p b{color:var(--coral-d)}
+.sp-cnt .ft button{border:0;border-radius:10px;background:var(--navy);color:#fff;font:800 13.5px inherit;font-family:inherit;padding:9px 16px;cursor:pointer}
 .spi .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .sp-t{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line2);background:var(--sky-l);color:var(--navy);border-radius:99px;
   padding:2px 9px;font:700 11.5px/1.5 inherit;font-family:inherit;cursor:pointer}
@@ -3512,15 +3524,27 @@ $('#fm').onclick=e=>{
     if(k==='共同') S.paint=S.paint.includes('共同')?[]:['共同'];
     else{ const p=S.paint.filter(x=>x!=='共同'), q=p.includes(k)?p.filter(x=>x!==k):[...p,k]; S.paint=MEMBERS.map(m=>m.名稱).filter(n=>q.includes(n)); }
     $$('.sp-pal [data-w]').forEach(b=>b.classList.toggle('on',S.paint.includes(b.dataset.w))); spNow(); popEl(pw); return; }
-  const ct=e.target.closest('[data-cut]'); if(ct&&FM.split){ spCut(+ct.dataset.cut); spRender(); toast('拆開了：先點上面的人，再點下面每一個'); return; }
-  const mg=e.target.closest('[data-merge]'); if(mg&&FM.split){ spMerge(mg.dataset.merge); spRender(); return; }
-  const dl=e.target.closest('[data-del]'); if(dl&&FM.split){ FM.split.items.splice(+dl.dataset.del,1); spRender(); spAutoAmt(); return; }
+  const cn=e.target.closest('[data-cnt]'); if(cn&&FM.split){ const S=FM.split, i=+cn.dataset.cnt; S.open=S.open===i?null:i; spRender();
+    const el=$(`#f-items .sp-cnt[data-ci="${i}"]`); if(el) el.scrollIntoView({block:'nearest',behavior:REDUCED?'auto':'smooth'}); return; }
+  const cd=e.target.closest('.sp-cnt [data-cd]'); if(cd&&FM.split){ const S=FM.split, i=+cd.closest('.sp-cnt').dataset.ci, x=S.items[i]; if(!x) return;
+    x.cnt=x.cnt||{}; const k=cd.dataset.k, d=+cd.dataset.cd, left=x.qty-spCntUsed(x);
+    if(d>0&&left<=0) return; x.cnt[k]=Math.max(0,(x.cnt[k]||0)+d); x.auto=false;
+    if(!spCntOn(x)) delete x.cnt;
+    const box=cd.closest('.sp-cnt'); box.outerHTML=spCntHTML(x,i);                    // 只重畫這一塊，畫面不會跳
+    const w=$(`#f-items .spi[data-i="${i}"] .w`); if(w){ const bd=spBadge(x); w.textContent=bd.t; w.style.setProperty('--c',bd.c); }
+    spSum(); return; }
+  if(e.target.closest('.sp-cnt [data-cdone]')&&FM.split){ FM.split.open=null; spRender(); return; }
+  if(e.target.closest('.sp-cnt')) return;
+  const dl=e.target.closest('[data-del]'); if(dl&&FM.split){ const S=FM.split; S.items.splice(+dl.dataset.del,1); S.open=null; spRender(); spAutoAmt(); return; }
   const si=e.target.closest('.spi[data-i]');
-  if(si&&FM.split){ const x=FM.split.items[+si.dataset.i]; if(!x) return;
-    if(!FM.split.paint.length){ toast('先點上面要分給誰（可以選好幾個人）'); popEl($('#f-items .sp-pal')); return; }
-    const key=FM.split.paint.join('+');
-    x.who=x.who===key?'共同':key; x.auto=false;
-    const w=si.querySelector('.w'); w.textContent=spLabel(x.who); w.style.setProperty('--c',spColor(x.who)); popEl(w); spSum(); return; }
+  if(si&&FM.split){ const S=FM.split, i=+si.dataset.i, x=S.items[i]; if(!x) return;
+    if(!S.paint.length){
+      if(x.qty>1){ S.open=i; spRender(); return; }                             // 好幾個的東西沒選人 → 直接打開「每個人拿幾個」
+      toast('先點上面要分給誰（可以選好幾個人）'); popEl($('#f-items .sp-pal')); return; }
+    const key=S.paint.join('+');
+    x.who=x.who===key&&!spCntOn(x)?'共同':key; delete x.cnt; x.auto=false;       // 點整列＝整樣給選的人（清掉分數量）
+    if(S.open===i){ S.open=null; spRender(); return; }
+    const w=si.querySelector('.w'), bd=spBadge(x); w.textContent=bd.t; w.style.setProperty('--c',bd.c); popEl(w); spSum(); return; }
   const sp=e.target.closest('[data-sp]');
   if(sp&&FM.split){ const k=sp.dataset.sp;
     if(k==='read') return spRead();
@@ -4262,7 +4286,7 @@ $('#rc-attach').addEventListener('change',async e=>{
 const SP_COL={'共同':'#5E7A8C','婷':'#E35E45','旭':'#2C84B0','茹':'#3E9C7A','揚':'#C98A1B','爸':'#7A5FB0','媽':'#C9507C','雲林家':'#8C6A3F','永和家':'#5C8A3A','爸媽':'#7A5FB0'};
 const spWho=()=>['共同',...MEMBERS.map(m=>m.名稱)];
 const baseItem=s=>String(s||'').replace(/（[^（）]*）\s*$/,'').trim();
-function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:[],loading:false,err:''}; }   // paint：上面選的人（可以好幾個）
+function spInit(){ FM.split={on:false,mode:'items',items:[],manual:{},paint:[],loading:false,err:'',open:null}; }   // paint：上面選的人（可以好幾個）
 /* 一樣東西可以給好幾個人：who 存成「揚+茹」，平分（爸媽算 2 人） */
 const spNames=w=>w==='共同'?['共同']:String(w||'').split('+').filter(Boolean);
 const spLabel=w=>spNames(w).join('＋');
@@ -4272,7 +4296,7 @@ function spWt(n){ return n==='共同'?1:((MEMBERS.find(m=>m.名稱===n)||{}).權
 function spNow(){
   const el=$('#sp-now'), S=FM.split; if(!el||!S) return;
   const p=S.paint;
-  el.innerHTML=!p.length?'先點上面要分給誰（<b>可以選好幾個人</b>），再點下面的東西'
+  el.innerHTML=!p.length?'先點上面要分給誰（<b>可以選好幾個人</b>），再點下面的東西；買好幾個的按「每個人拿幾個」'
     :p[0]==='共同'?'現在選：<b>共同</b> → 點下面的東西＝大家一起分'
     :p.length===1?`現在選：<b>${esc(p[0])}</b> → 點下面的東西＝${esc(p[0])}的（再點一次變回共同）`
     :`現在選：<b>${esc(p.join('＋'))}</b> → 點下面的東西＝${p.length} 個人平分`;
@@ -4287,23 +4311,23 @@ function spSetItems(items){
     const ws=hit?splitWho(hit['誰要的']):[], ok=ws.length>0&&ws.every(n=>names.has(n));        // 誰要的是成員（一個或好幾個）→ 先幫你選好
     return {zh:x.zh||'',ja:x.ja||'',price:Math.round(+x.price||0),qty:+x.qty||1,who:ok?MEMBERS.map(m=>m.名稱).filter(n=>ws.includes(n)).join('+'):'共同',auto:ok};
   });
+  FM.split.open=null;
   if(FM.split.items.length) FM.split.mode='items';
 }
-/* 同一樣東西買了好幾個 → 拆成一個一個，分給不同人（例：啤酒 ×3 → 2 個揚、1 個茹）*/
-const SP_CUTMAX=30;
+/* 同一樣東西買了好幾個 → 直接填每個人拿幾個（例：掛耳包 ×6 → 揚 1、茹 5），沒分到的算共同 */
 const spRd=v=>FM.cur==='US'?Math.round(v*100)/100:Math.round(v);
-function spCut(i){
-  const S=FM.split, x=S.items[i]; if(!x||x.of||!(x.qty>1)) return;
-  const n=Math.min(x.qty,SP_CUTMAX), grp='g'+Date.now().toString(36)+i, unit=spRd(x.price/n);
-  const parts=Array.from({length:n},(_,k)=>({zh:x.zh,ja:x.ja,qty:1,who:x.who,auto:false,man:x.man,grp,part:k+1,of:n,
-    price:k<n-1?unit:spRd(x.price-unit*(n-1))}));                       // 零頭算在最後一個，加起來跟原本一樣
-  S.items.splice(i,1,...parts);
-}
-function spMerge(grp){
-  const S=FM.split, ps=S.items.filter(x=>x.grp===grp); if(!ps.length) return;
-  const i=S.items.indexOf(ps[0]), ws=[...new Set(ps.map(x=>x.who))];
-  const one={zh:ps[0].zh,ja:ps[0].ja,qty:ps[0].of,price:spRd(ps.reduce((a,x)=>a+x.price,0)),who:ws.length===1?ws[0]:'共同',auto:false,man:ps[0].man};
-  S.items=S.items.filter(x=>x.grp!==grp); S.items.splice(i,0,one);
+const spCntOn=x=>!!(x&&x.cnt&&Object.values(x.cnt).some(v=>v>0));
+const spCntUsed=x=>Object.values((x&&x.cnt)||{}).reduce((a,v)=>a+(+v||0),0);
+function spCntWho(x){ return MEMBERS.map(m=>m.名稱).filter(k=>(x.cnt[k]||0)>0); }
+function spCntLabel(x){ const left=x.qty-spCntUsed(x);
+  return spCntWho(x).map(k=>k+x.cnt[k]).join('・')+(left>0?'・共同'+left:''); }
+function spBadge(x){ return spCntOn(x)?{t:spCntLabel(x),c:spColor(spCntWho(x).join('+')+(x.qty-spCntUsed(x)>0?'+共同':''))}:{t:spLabel(x.who),c:spColor(x.who)}; }
+function spCntHTML(x,i){
+  const used=spCntUsed(x), left=x.qty-used, unit=x.price/x.qty;
+  return `<div class="sp-cnt" data-ci="${i}"><p class="hd"><b>${esc(x.zh||x.ja)}</b> 共 ${x.qty} 個${x.price?`，每個約 ${spMoney(unit)}`:''}：按 ＋ 填每個人拿幾個</p>
+    <div class="g">${MEMBERS.map(m=>{ const k=m.名稱, n=(x.cnt&&x.cnt[k])||0;
+      return `<div class="r${n?' on':''}" style="--c:${SP_COL[k]||'#5E7A8C'}"><span>${esc(k)}</span><button type="button" data-cd="-1" data-k="${esc(k)}" aria-label="${esc(k)}少一個"${n?'':' disabled'}>−</button><b>${n}</b><button type="button" data-cd="1" data-k="${esc(k)}" aria-label="${esc(k)}多一個"${left>0?'':' disabled'}>＋</button></div>`; }).join('')}</div>
+    <div class="ft"><p>${left>0?`還有 <b>${left}</b> 個沒分 → 算「共同」`:'全部分好了'}</p><button type="button" data-cdone>好了</button></div></div>`;
 }
 function spAdd(){
   const S=FM.split, n=val0('#sp-an'), pr=parseFloat(val0('#sp-ap').replace(/[,\s¥$]/g,''))||0, q=Math.max(1,Math.round(parseFloat(val0('#sp-aq'))||1));
@@ -4325,7 +4349,11 @@ function spCalc(){
   const S=FM.split, total=amtVal(), parts={}; spWho().forEach(k=>parts[k]=0);
   let sum=0;
   if(S.mode==='items'&&(S.items.length||S.adding)){
-    S.items.forEach(x=>{ sum+=x.price; const ns=spNames(x.who), tw=ns.reduce((s,n)=>s+spWt(n),0)||1;
+    S.items.forEach(x=>{ sum+=x.price;
+      if(spCntOn(x)){ const unit=x.price/x.qty, used=spCntUsed(x);                    // 照每個人拿幾個分，剩下的算共同
+        Object.entries(x.cnt).forEach(([k,v])=>{ if(v>0) parts[k]=(parts[k]||0)+unit*v; });
+        if(x.qty-used>0) parts['共同']+=unit*(x.qty-used); return; }
+      const ns=spNames(x.who), tw=ns.reduce((s,n)=>s+spWt(n),0)||1;
       ns.forEach(n=>parts[n]=(parts[n]||0)+x.price*spWt(n)/tw); });                   // 好幾個人的東西照人數平分
     if(sum>0&&total>0) Object.keys(parts).forEach(k=>parts[k]=parts[k]*total/sum);
   }else{
@@ -4355,13 +4383,12 @@ function spRender(){
     h=`<div class="sp-pal">${spWho().map(k=>`<button type="button" data-w="${esc(k)}" class="${S.paint.includes(k)?'on':''}" style="--c:${SP_COL[k]||'#5E7A8C'}">${esc(k)}<small data-sw="${esc(k)}"></small></button>`).join('')}</div>
       <p class="sp-tip sp-now" id="sp-now"></p>
       ${S.items.length?`<div class="sp-list">${S.items.map((x,i)=>{
-        const tools=[!x.of&&x.qty>1&&x.qty<=SP_CUTMAX?`<button type="button" class="sp-t" data-cut="${i}">${ic('users')}${x.qty} 個拆開分給不同人</button>`:'',
-          x.of&&x.part===1?`<button type="button" class="sp-t" data-merge="${esc(x.grp)}">${ic('reset')}合回 1 筆</button>`:'',
-          x.man&&!x.of?`<button type="button" class="sp-t del" data-del="${i}">${ic('trash')}刪掉</button>`:''].filter(Boolean).join('');
-        return `<div class="spi${x.of?' pt':''}" data-i="${i}" role="button" tabindex="0">
-        <span class="nm"><b>${esc(x.zh||x.ja)}${x.of?`<em class="pt">第 ${x.part}/${x.of} 個</em>`:x.qty>1?` ×${x.qty}`:''}</b>${x.zh&&x.ja&&!x.of?`<small lang="ja">${esc(x.ja)}</small>`:''}
+        const tools=[x.qty>1?`<button type="button" class="sp-t" data-cnt="${i}">${ic('users')}${S.open===i?'收起來':'每個人拿幾個'}</button>`:'',
+          x.man?`<button type="button" class="sp-t del" data-del="${i}">${ic('trash')}刪掉</button>`:''].filter(Boolean).join(''), bd=spBadge(x);
+        return `<div class="spi" data-i="${i}" role="button" tabindex="0">
+        <span class="nm"><b>${esc(x.zh||x.ja)}${x.qty>1?` ×${x.qty}`:''}</b>${x.zh&&x.ja?`<small lang="ja">${esc(x.ja)}</small>`:''}
           ${tools?`<span class="tools">${tools}</span>`:''}</span>
-        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${spColor(x.who)}">${esc(spLabel(x.who))}</em></div>`; }).join('')}</div>`
+        <span class="pr">${x.price?spMoney(x.price):'—'}</span><em class="w" style="--c:${bd.c}">${esc(bd.t)}</em></div>${S.open===i?spCntHTML(x,i):''}`; }).join('')}</div>`
         :'<div class="sp-list"><div class="sp-empty">還沒有東西，用下面的格子一樣一樣加</div></div>'}
       <p class="sp-addh">收據上沒讀到的、或想自己列：</p>
       <div class="sp-add"><input id="sp-an" placeholder="品名" enterkeyhint="next" autocomplete="off"><input id="sp-ap" inputmode="decimal" placeholder="這項金額" enterkeyhint="next" autocomplete="off"><input id="sp-aq" inputmode="numeric" placeholder="數量" value="1" autocomplete="off"><button type="button" data-sp="add">${ic('plus')}加</button></div>
